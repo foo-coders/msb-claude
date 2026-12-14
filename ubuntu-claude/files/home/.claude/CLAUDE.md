@@ -2,6 +2,14 @@
 
 Dev tool and language runtime versions are managed with [mise](https://mise.jdx.dev), preinstalled and activated in this sandbox. Prefer `mise use -g <tool>@<version>` over `apt`, `nvm`, `pyenv`, or other manual installs whenever a command is missing (e.g. `mise use -g python@3.12`). Look up a tool's short name or available versions with `mise registry` / `mise ls-remote <tool>`.
 
+**Java.** msb intercepts outbound TLS and re-signs it with its own CA (`/.msb/tls/ca.pem`). The sandbox trusts that CA, but a JDK keeps its own trust store (`$JAVA_HOME/lib/security/cacerts`), which does not have it. Until the CA is imported, every HTTPS call from Java, Maven or Gradle fails with `PKIX path building failed` / `unable to find valid certification path`, while `curl` works. After installing a JDK with mise, run msb's helper, which imports the CA into that JDK (it is idempotent), then restart any running Java, Maven or Gradle daemons:
+
+```
+msb-trust java
+```
+
+Repeat it for each JDK version, since the import lives in that JDK. The helper is `/usr/local/bin/msb-trust` (`msb-trust --help` lists what else it supports, e.g. Chromium). Without it, the manual equivalent is `keytool -importcert -noprompt -cacerts -storepass changeit -alias microsandbox-interception -file /.msb/tls/ca.pem`.
+
 ## Git without SSH
 
 This sandbox has no `ssh` binary, but `~/.gitconfig` rewrites GitHub SSH URLs (`git@github.com:...`, `ssh://git@github.com/...`) to HTTPS via `url.insteadOf`, and `gh` is git's HTTPS credential helper. So `git fetch`/`pull`/`push` on an SSH `origin` just work: keep `origin` as the single remote, unchanged. `git remote get-url` shows the rewritten HTTPS URL while `.git/config` keeps the SSH one; that's expected. SSH remotes on other hosts still fail.
