@@ -55,12 +55,54 @@ render_bar() {
   printf '%b%s %s %d%%%b' "$color" "$label" "$bar" "$pct_int" "$reset"
 }
 
-# ── Line 1: user@host:cwd ───────────────────────────────────────────
+# color for a usage %: pale green (256-color 157) below 50%, yellow at 50%+, red at 80%+
+pct_color() {
+  if [ "$1" -ge 80 ]; then
+    printf '\033[01;31m'
+  elif [ "$1" -ge 50 ]; then
+    printf '\033[00;33m'
+  else
+    printf '\033[38;5;157m'
+  fi
+}
+
+# render a usage block colored by its %: usage_pct text
+# e.g. render_block 34 "2CPU 34%"  →  [2CPU 34%]
+render_block() {
+  printf '%s[%s]\033[00m' "$(pct_color "$1")" "$2"
+}
+
+# ── Line 1: [MSB📦][CPU][RAM] user@host:cwd ────────────────────────
 
 # [MSB📦] (only in sandbox)
 if [ -d /.msb ]; then
-  printf '\033[01;33m[MSB📦]\033[00m '
+  printf '\033[01;33m[MSB📦]\033[00m'
 fi
+
+# [NCPUXXX%][N.NGoXXX%] (3 chars reserved per % so the line doesn't jump)
+# CPU %: average since the previous call (counters from /proc/stat, kept in a state file, so no sleep)
+cpu_state="${XDG_RUNTIME_DIR:-/tmp}/claude-statusline-cpu.$(id -u)"
+read -r _ cpu_user cpu_nice cpu_system cpu_idle cpu_iowait cpu_irq cpu_softirq cpu_steal _ < /proc/stat
+cpu_total=$(( cpu_user + cpu_nice + cpu_system + cpu_idle + cpu_iowait + cpu_irq + cpu_softirq + cpu_steal ))
+cpu_idle_all=$(( cpu_idle + cpu_iowait ))
+cpu_pct=0
+if [ -r "$cpu_state" ]; then
+  read -r cpu_prev_total cpu_prev_idle < "$cpu_state"
+  cpu_dt=$(( cpu_total - cpu_prev_total ))
+  cpu_di=$(( cpu_idle_all - cpu_prev_idle ))
+  [ "$cpu_dt" -gt 0 ] && cpu_pct=$(( (100 * (cpu_dt - cpu_di) + cpu_dt / 2) / cpu_dt ))
+fi
+printf '%s %s\n' "$cpu_total" "$cpu_idle_all" > "$cpu_state" 2>/dev/null
+render_block "$cpu_pct" "$(printf '%sCPU%3d%%' "$(nproc)" "$cpu_pct")"
+
+# RAM %: (MemTotal - MemAvailable) / MemTotal, total in Go
+read -r ram_pct ram_go < <(LC_ALL=C awk '
+  /^MemTotal:/ { total = $2 }
+  /^MemAvailable:/ { avail = $2 }
+  END { printf "%d %.1f\n", total ? 100 * (total - avail) / total + 0.5 : 0, total / 1048576 }
+' /proc/meminfo)
+render_block "$ram_pct" "$(printf '%sGo%3d%%' "$ram_go" "$ram_pct")"
+printf ' '
 
 # user@host:cwd
 printf '\033[01;32m%s@%s\033[00m:\033[01;34m%s\033[00m' "$(whoami)" "$(hostname -s)" "$cwd"
@@ -89,7 +131,7 @@ if [ -n "$model" ]; then
   printf '\033[00;35m[%s]\033[00m' "$model_clean"
 fi
 
-# context: used tokens / total context size - used %
+# context: [used/total XXX%] (3 chars reserved per %, like the CPU/RAM blocks)
 if [ -n "$ctx_used" ]; then
   ctx_int=$(LC_ALL=C printf '%.0f' "$ctx_used")
   used_fmt=""
@@ -97,18 +139,10 @@ if [ -n "$ctx_used" ]; then
   [ -n "$ctx_tokens" ] && used_fmt=$(fmt_tokens "$ctx_tokens")
   [ -n "$ctx_size" ] && total_fmt=$(fmt_tokens "$ctx_size")
 
-  if [ "$ctx_int" -ge 80 ]; then
-    color='\033[01;31m'
-  elif [ "$ctx_int" -ge 50 ]; then
-    color='\033[00;33m'
-  else
-    color='\033[00;32m'
-  fi
-
   if [ -n "$used_fmt" ] && [ -n "$total_fmt" ]; then
-    printf ' %b%s/%s (%s%%)%b' "$color" "$used_fmt" "$total_fmt" "$ctx_int" '\033[00m'
+    render_block "$ctx_int" "$(printf '%s/%s%3d%%' "$used_fmt" "$total_fmt" "$ctx_int")"
   else
-    printf ' %b(%s%%)%b' "$color" "$ctx_int" '\033[00m'
+    render_block "$ctx_int" "$(printf '%d%%' "$ctx_int")"
   fi
 fi
 
