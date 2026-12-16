@@ -105,12 +105,12 @@ RUN sudo mkdir -p -m 755 /etc/apt/keyrings \
     && sudo usermod -aG docker ubuntu
 
 # setup msb-trust: msb's helper that makes JDKs (and Chromium) trust the TLS interception CA, which they do not read from the system bundle
-# pinned to the commit that added the script, and checked against its sha256 (update both together)
+# pinned to a microsandbox release tag, and checked against its sha256 (update both together)
 ### DL3004: sudo is intentional - this image grants the sandbox user passwordless sudo, that's the whole point of this image
 ### DS-0010: same reason as DL3004
 # hadolint ignore=DL3004 # trivy:ignore:DS-0010
 RUN out=$(mktemp) \
-    && curl -fsSL -o "$out" https://raw.githubusercontent.com/superradcompany/microsandbox/fde6b85ca129fcb7990062dc16dae6c6fa64b5ab/scripts/msb-trust/msb-trust.sh \
+    && curl -fsSL -o "$out" https://raw.githubusercontent.com/superradcompany/microsandbox/v0.8.5/scripts/msb-trust/msb-trust.sh \
     && echo "9ff4239eea35e80d67bf1b0710d2f3161f208ae3ecf3229ec7ce4ed5f1db52a8  $out" | sha256sum -c - \
     && sudo install -m 755 "$out" /usr/local/bin/msb-trust \
     && rm -f "$out"

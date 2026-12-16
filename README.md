@@ -225,7 +225,7 @@ mise use -g java@temurin-21
 msb-trust java
 ```
 
-The import lives in that JDK, so repeat it for each JDK version. The helper is idempotent. `msb-trust --help` lists the other applications it supports (Chromium needs `libnss3-tools`). It is downloaded at image build time from a pinned microsandbox commit and verified against its sha256 (see the `ubuntu-claude` Dockerfile). The image's baseline `~/.claude/CLAUDE.md` tells Claude to run it after installing a JDK.
+The import lives in that JDK, so repeat it for each JDK version. The helper is idempotent. `msb-trust --help` lists the other applications it supports (Chromium needs `libnss3-tools`). It is downloaded at image build time from a pinned microsandbox release and verified against its sha256 (see the `ubuntu-claude` Dockerfile). The image's baseline `~/.claude/CLAUDE.md` tells Claude to run it after installing a JDK.
 
 ## The `ubuntu-claude` image
 
