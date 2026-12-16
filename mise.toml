@@ -35,7 +35,7 @@ depends = ["lint:docker:hadolint", "lint:docker:trivy"]
 
 [tasks."lint:shell"]
 description = "Lint shell scripts with shellcheck"
-run = "shellcheck cli/claude-msb"
+run = "shellcheck cli/claude-msb ubuntu-claude/files/home/.claude/statusline-default.sh ubuntu-claude/files/home/.claude/hooks/relink-skills.sh ubuntu-claude/files/home/.claude/hooks/setup-git-identity-from-gh.sh"
 
 [tasks."lint:actionlint"]
 run = "actionlint"
