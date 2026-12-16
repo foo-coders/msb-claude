@@ -45,7 +45,7 @@ RUN echo 'alias claude-yolo="claude --dangerously-skip-permissions"' >> ~/.bashr
 RUN (cat ~/.claude.json 2>/dev/null || echo '{}') | jq '.hasCompletedOnboarding = true' > /tmp/claude.json.tmp && mv /tmp/claude.json.tmp ~/.claude.json
 # setup default status line
 COPY --chown=ubuntu:ubuntu files/home/.claude/statusline-default.sh .claude/
-RUN (cat ~/.claude/settings.json 2>/dev/null || echo '{}') | jq '.statusLine = {"type": "command", "command": "if [ -f $HOME/.claude/statusline.sh ]; then bash $HOME/.claude/statusline.sh; else bash $HOME/.claude/statusline-default.sh; fi"}' > /tmp/settings.json.tmp && mv /tmp/settings.json.tmp ~/.claude/settings.json
+RUN (cat ~/.claude/settings.json 2>/dev/null || echo '{}') | jq '.statusLine = {"type": "command", "command": "if [ -f $HOME/.claude/statusline.sh ]; then bash $HOME/.claude/statusline.sh; else bash $HOME/.claude/statusline-default.sh; fi", "refreshInterval": 10}' > /tmp/settings.json.tmp && mv /tmp/settings.json.tmp ~/.claude/settings.json
 # opt out of telemetry and error reporting (updates stay on)
 RUN jq '.env += {"DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1"}' ~/.claude/settings.json > /tmp/settings.json.tmp && mv /tmp/settings.json.tmp ~/.claude/settings.json
 # setup skills relink from ~/.host/.agents/skills/
