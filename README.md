@@ -216,6 +216,17 @@ The image ships a baseline `~/.claude/CLAUDE.md` (`files/home/.claude/CLAUDE.md`
 
 Installs land in the sandbox's own filesystem, so they disappear with the sandbox. To make a toolchain permanent, add a `mise use -g ...` line to the Dockerfile and rebuild; to pin versions per project, commit a `mise.toml` in the repo you mount — mise picks it up automatically when Claude `cd`s into it.
 
+#### Java and TLS interception
+
+msb intercepts all outbound TLS from the sandbox and re-signs it with its own CA (`/.msb/tls/ca.pem`), which the system bundle trusts. A JDK ignores the system bundle and reads its own trust store, so a JDK installed with mise fails every HTTPS call (Maven and Gradle downloads, for example) with `PKIX path building failed`, while `curl` works. The image ships msb's own helper, `msb-trust` ([microsandbox#1689](https://github.com/superradcompany/microsandbox/issues/1689)), which imports the CA into the JDK. Run it after installing a JDK, then restart any running Java, Maven or Gradle daemons:
+
+```bash
+mise use -g java@temurin-21
+msb-trust java
+```
+
+The import lives in that JDK, so repeat it for each JDK version. The helper is idempotent. `msb-trust --help` lists the other applications it supports (Chromium needs `libnss3-tools`). It is downloaded at image build time from a pinned microsandbox release and verified against its sha256 (see the `ubuntu-claude` Dockerfile). The image's baseline `~/.claude/CLAUDE.md` tells Claude to run it after installing a JDK.
+
 ## The `ubuntu-claude` image
 
 `claude-msb` creates its sandboxes from `ghcr.io/foo-coders/ubuntu-claude`, a Docker image with Claude Code preinstalled.
